@@ -58,7 +58,7 @@
       back: "assets/img/court-field-short-back.jpg?v=9", backAlt: "For the Game Short, back: navy with cream mesh side panels and emerald tape reading FAINT, YET PURSUING 8:4",
     },
     "athlete-tee": {
-      fit: "athlete", piece: "top", tab: "For the 300 Shirt", name: "For the 300 Shirt", price: 38,
+      fit: "athlete", piece: "top", tab: "For the 300 Shirt", name: "For the 300 Shirt", price: 45,
       specs: "Boxy · front and back graphic", color: "Cream", hex: "#ede2d1",
       img: "assets/img/court-field-tee-front.jpg?v=6", alt: "For the 300 Shirt, front: a cream tee with green sport figures and For the 300.",
       back: "assets/img/court-field-tee-back.jpg?v=6", backAlt: "For the 300 Shirt, back: JUDGES 8:4 and FAINT, YET PURSUING",
