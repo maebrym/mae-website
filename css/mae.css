@@ -541,6 +541,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .signup .headline { color: var(--ink); font-size: clamp(3rem, 7vw, 5.6rem); }
 .inline-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .inline-form label { grid-column: 1 / -1; }
+/* Email takes the full row; the optional phone sits beside the button on the next row */
+.inline-form:has(.input--phone) input[type=email] { grid-column: 1 / -1; }
 .input {
   width: 100%; min-height: 52px; padding: 12px 14px; border: 2px solid var(--ink); background: var(--paper);
   font: inherit; font-size: 1rem; color: var(--ink); border-radius: var(--radius);

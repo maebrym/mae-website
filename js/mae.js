@@ -530,9 +530,17 @@
           return;
         }
         input.removeAttribute("aria-invalid");
+        const tel = $("input[name=phone]", form), phone = tel ? tel.value.trim() : "";
+        if (phone && (phone.replace(/\D/g, "").length < 10 || /[^\d\s()+.\-]/.test(phone))) {
+          tel.setAttribute("aria-invalid", "true");
+          msg.textContent = "That phone number looks off. Try (512) 555-0123, or leave it blank.";
+          tel.focus();
+          return;
+        }
+        if (tel) tel.removeAttribute("aria-invalid");
         btn.disabled = true; btn.textContent = "Saving..."; msg.textContent = "";
         const item = form.dataset.item, size = $('input[name="size"]:checked');
-        const ok = await saveToWaitlist({ email: v, source: form.dataset.emailForm, item: item || "Drop 01", size: item && size ? size.value : "", website: form.elements.website.value });
+        const ok = await saveToWaitlist({ email: v, phone, source: form.dataset.emailForm, item: item || "Drop 01", size: item && size ? size.value : "", website: form.elements.website.value });
         btn.disabled = false; btn.textContent = label;
         if (!ok) { msg.textContent = "That didn't save. Please try again."; return; }
         form.hidden = true;
