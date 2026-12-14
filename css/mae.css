@@ -945,3 +945,17 @@ html:not(.no-js) .cover__media.is-playing { opacity: 1; }
 .halfband .form-success { margin: 0; font-weight: 600; }
 .halfband form + .form-success:not(:empty) { margin-top: 8px; }
 @media (max-width: 760px) { .halfband .inline-form { grid-template-columns: 1fr auto; } }
+
+/* ---------- SHOPIFY CHECKOUT ---------- */
+.buy__actions { margin-top: 18px; }
+.buy__actions[hidden], .buy__notify[hidden] { display: none; }
+.buy__actions .form-error { margin: 0; min-height: 0; }
+.buy__actions .form-error:empty { display: none; }
+/* sold-out sizes stay visible but can't be picked */
+.size-opt.is-out span { opacity: .45; text-decoration: line-through; cursor: not-allowed; background: var(--paper); }
+.size-opt.is-out input { cursor: not-allowed; }
+.btn[aria-disabled="true"] { opacity: .7; pointer-events: none; }
+
+/* SMS consent wording under every sign-up form with a phone field */
+.sms-note { grid-column: 1 / -1; margin: 2px 0 0; font-size: .78rem; line-height: 1.4; color: inherit; max-width: 60ch; }
+.sms-note a { color: inherit; }

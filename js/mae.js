@@ -42,9 +42,14 @@
     currency: "USD",
     freeShippingOver: 75,
     shipping: 6,
-    // Paste a real checkout URL (Stripe Payment Link or Shopify) to send shoppers there.
-    // Leave null to run the Drop 01 pre-order flow on checkout.html.
-    checkoutUrl: null,
+    // Shopify runs products, stock, cart, checkout and payments. Fill in both values below to turn on
+    // "Add to bag" and send Checkout to Shopify. Prices and sold-out sizes then come from Shopify.
+    // While either is null, the site keeps the Drop 01 Notify me forms and the pre-order flow on checkout.html.
+    shopify: {
+      domain: null,          // store domain, e.g. "shop.wearmae.co" or "mae-xxxx.myshopify.com"
+      storefrontToken: null, // public Storefront API access token from the Headless sales channel
+      apiVersion: "2026-10",
+    },
     // Google Apps Script web app link (see order-email/SETUP.md). Each pre-order is emailed to
     // wearmae.co@gmail.com and logged in the "MAE. Pre-orders" sheet. Leave null to skip.
     orderInboxUrl: "https://script.google.com/macros/s/AKfycbxRxBQHsYCV5VlhwwLq4JTzO1_ML6yQkN6TsjHN0epa0egK56tsBDmlZXmjrR5CM5vOXg/exec",
@@ -52,24 +57,28 @@
 
   const PRODUCTS = {
     "athlete-short": {
+      handle: "for-the-game-short", // Shopify product handle
       fit: "athlete", piece: "short", tab: "For the Game Short", name: "For the Game Short", price: 48,
       specs: '5" · 9" rise · hidden liner', color: "Navy / Green stripe", hex: "#1f2f6b",
       img: "assets/img/court-field-short.jpg?v=9", alt: "For the Game Short, front: a shiny navy short with a straight hem, cream mesh side panels, emerald verse tape, and a MAE. patch on the leg",
       back: "assets/img/court-field-short-back.jpg?v=9", backAlt: "For the Game Short, back: navy with cream mesh side panels and emerald tape reading FAINT, YET PURSUING 8:4",
     },
     "athlete-tee": {
+      handle: "for-the-300-shirt", // Shopify product handle
       fit: "athlete", piece: "top", tab: "For the 300 Shirt", name: "For the 300 Shirt", price: 45,
       specs: "Boxy · front and back graphic", color: "Cream", hex: "#ede2d1",
       img: "assets/img/court-field-tee-front.jpg?v=6", alt: "For the 300 Shirt, front: a cream tee with green sport figures and For the 300.",
       back: "assets/img/court-field-tee-back.jpg?v=6", backAlt: "For the 300 Shirt, back: JUDGES 8:4 and FAINT, YET PURSUING",
     },
     "hybrid-short": {
+      handle: "mae-short", // Shopify product handle
       fit: "hybrid", piece: "short", tab: "MAE. Short", name: "MAE. Short", price: 48,
       specs: '4" · squat-proof', color: "Cream / Pink panel", hex: "#ece4d4",
       img: "assets/img/run-lift-short.jpg?v=9", alt: "MAE. Short, front: a cream run short with a pink-trimmed waistband, pink side panels with red stripes, and a MAE. patch on the leg",
       back: "assets/img/run-lift-short-back.jpg?v=9", backAlt: "MAE. Short, back: cream with pink side panels and red stripes",
     },
     "hybrid-top": {
+      handle: "mae-shirt", // Shopify product handle
       fit: "hybrid", piece: "top", tab: "MAE. Shirt", name: "MAE. Shirt", price: 38,
       specs: "Breathable · front and back graphic", color: "Golden Yellow", hex: "#e9c96a",
       img: "assets/img/run-lift-top-front.jpg?v=6", alt: "MAE. Shirt, front: a golden yellow cap-sleeve top with a red MAE. logo and a green runner across the chest",
@@ -264,6 +273,8 @@
     },
     setQty(idx, qty) { if (qty <= 0) this.items.splice(idx, 1); else this.items[idx].qty = Math.min(qty, 10); this.save(); },
     clear() { this.items = []; this.save(); },
+    // Once Shopify has loaded, drop anything it no longer sells in that size
+    prune() { const keep = this.items.filter((i) => Shop.variant(i.id, i.size)); if (keep.length !== this.items.length) { this.items = keep; this.save(); } },
     linesHtml(editable) {
       return this.items.map((i, idx) => {
         const p = PRODUCTS[i.id];
@@ -290,6 +301,99 @@
     },
   };
 
+  /* ================= Shopify (Storefront API) =================
+     Products, prices and sold-out sizes load from Shopify by handle. The bag stays on this device;
+     Checkout turns it into a Shopify cart and opens that cart's secure checkout at Shopify. */
+  const SMS_CONSENT = "sms-v1-2026-12-14"; // saved with any sign-up that includes a phone number
+  const Shop = {
+    live: !!(CONFIG.shopify && CONFIG.shopify.domain && CONFIG.shopify.storefrontToken),
+    variants: {},   // product id -> { size -> { gid, available } }, only for products found in Shopify
+    ready: null,    // resolves once products have loaded (or failed)
+    async gql(query, variables) {
+      const c = CONFIG.shopify;
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+      try {
+        const r = await fetch(`https://${c.domain}/api/${c.apiVersion}/graphql.json`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Shopify-Storefront-Access-Token": c.storefrontToken },
+          body: JSON.stringify({ query, variables }),
+          signal: stop.signal,
+        });
+        const out = await r.json();
+        if (!r.ok || out.errors) throw new Error("Storefront API error");
+        return out.data;
+      } finally { clearTimeout(timer); }
+    },
+    load() {
+      if (!this.live) return (this.ready = Promise.resolve(false));
+      const ids = Object.keys(PRODUCTS);
+      const fields = "id availableForSale variants(first: 30) { nodes { id availableForSale price { amount } selectedOptions { name value } } }";
+      const query = "query Products {" + ids.map((id, i) => ` p${i}: product(handle: ${JSON.stringify(PRODUCTS[id].handle)}) { ${fields} }`).join("") + " }";
+      this.ready = this.gql(query).then((data) => {
+        ids.forEach((id, i) => {
+          const sp = data["p" + i];
+          if (!sp) return; // not in the store, or not published to this channel: that piece keeps Notify me
+          const sizes = {};
+          sp.variants.nodes.forEach((v) => {
+            const opt = v.selectedOptions.find((o) => o.name.toLowerCase() === "size") || v.selectedOptions[0];
+            if (opt) sizes[opt.value] = { gid: v.id, available: v.availableForSale };
+          });
+          this.variants[id] = sizes;
+          const first = sp.variants.nodes[0];
+          if (first) PRODUCTS[id].price = +first.price.amount;
+        });
+        paintPrices();
+        Bag.prune();
+        document.dispatchEvent(new CustomEvent("shop:ready"));
+        return true;
+      }).catch(() => false);
+      return this.ready;
+    },
+    sells(id) { return !!this.variants[id]; },
+    variant(id, size) { return (this.variants[id] || {})[size]; },
+    // Builds a Shopify cart from the bag and returns its checkout link.
+    async checkoutUrl() {
+      await this.ready;
+      const lines = Bag.items.map((i) => ({ merchandiseId: (this.variant(i.id, i.size) || {}).gid, quantity: i.qty }));
+      if (!lines.length || lines.some((l) => !l.merchandiseId)) throw new Error("Bag has an item Shopify can't sell");
+      const data = await this.gql(`mutation CartCreate($input: CartInput!) {
+        cartCreate(input: $input) { cart { id checkoutUrl } userErrors { message } } }`,
+        { input: { lines, attributes: [{ key: "Source", value: "wearmae.co" }] } });
+      const res = data.cartCreate;
+      if (!res.cart || (res.userErrors && res.userErrors.length)) throw new Error("Cart not created");
+      store.set("mae.cart", { id: res.cart.id, at: Date.now() });
+      return res.cart.checkoutUrl;
+    },
+    // A finished checkout turns its cart into an order, and Shopify then stops returning that cart.
+    // So when the last cart is gone, the order went through and the bag on this device is emptied.
+    async clearIfOrdered() {
+      const saved = store.get("mae.cart", null);
+      if (!this.live || !saved) return;
+      // carts left alone for about 10 days expire too; past 9 days, don't read a missing cart as an order
+      if (Date.now() - saved.at > 9 * 864e5) { store.set("mae.cart", null); return; }
+      try {
+        const data = await this.gql("query Cart($id: ID!) { cart(id: $id) { id } }", { id: saved.id });
+        if (!data.cart) { store.set("mae.cart", null); Bag.clear(); }
+      } catch (e) { /* offline: check again next visit */ }
+    },
+  };
+  async function goToCheckout(btn) {
+    const label = btn && btn.innerHTML;
+    if (btn) { btn.setAttribute("aria-disabled", "true"); btn.textContent = "Opening checkout..."; }
+    try {
+      location.href = await Shop.checkoutUrl();
+    } catch (e) {
+      if (btn) { btn.removeAttribute("aria-disabled"); btn.innerHTML = label; }
+      toast("Checkout didn't open. Please try again.");
+      throw e;
+    }
+  }
+  // Every price on the page carries data-price-for="<product id>" so Shopify prices replace the ones typed above.
+  function paintPrices() {
+    $$("[data-price-for]").forEach((el) => { const p = PRODUCTS[el.dataset.priceFor]; if (p) el.textContent = money(p.price); });
+    Bag.render();
+  }
+
   let lastFocus;
   function buildDrawer() {
     const d = document.createElement("div");
@@ -298,8 +402,8 @@
         <div class="drawer__body" id="bag-body"></div>
         <div class="drawer__foot" id="bag-foot">
           <div class="drawer__total"><span>Subtotal</span><span class="price" id="bag-subtotal">$0</span></div>
-          <p class="drawer__note">Free shipping over ${money(CONFIG.freeShippingOver)}. Drop 01 ships as a pre-order.</p>
-          <a class="btn btn--block" href="${CONFIG.checkoutUrl || "checkout.html"}">Checkout ${ICON.arrow}</a>
+          <p class="drawer__note">${Shop.live ? `Free shipping over ${money(CONFIG.freeShippingOver)}. Shipping and tax are added at checkout.` : `Free shipping over ${money(CONFIG.freeShippingOver)}. Drop 01 ships as a pre-order.`}</p>
+          <a class="btn btn--block" href="checkout.html" data-checkout-btn>Checkout ${ICON.arrow}</a>
         </div>
       </aside><div class="drawer-scrim" data-close-bag></div>`;
     document.body.append(...d.children);
@@ -307,6 +411,11 @@
     document.addEventListener("click", (e) => {
       if (e.target.closest("[data-open-bag]")) openBag();
       if (e.target.closest("[data-close-bag]")) closeBag();
+      const go = e.target.closest("[data-checkout-btn]");
+      if (go && Shop.live) {
+        e.preventDefault();
+        if (go.getAttribute("aria-disabled") !== "true") goToCheckout(go).catch(() => {});
+      }
       const q = e.target.closest("[data-qty]");
       if (q) { const i = +q.dataset.qty; Bag.setQty(i, Bag.items[i].qty + +q.dataset.d); }
       const r = e.target.closest("[data-remove]");
@@ -454,7 +563,7 @@
     grid.innerHTML = ["athlete-tee", "athlete-short", "hybrid-top", "hybrid-short"].map((id) => [id, PRODUCTS[id]]).map(([id, p], i) => `
       <a class="product-card reveal" data-delay="${i}" data-fit="${p.fit}" href="${FITS[p.fit].url}?item=${id}">
         <div class="product-card__media">${mockHtml(id)}</div>
-        <div class="product-card__row"><h3>${esc(p.name)}</h3><span class="price">${money(p.price)}</span></div>
+        <div class="product-card__row"><h3>${esc(p.name)}</h3><span class="price" data-price-for="${id}">${money(p.price)}</span></div>
       </a>`).join("");
     const btns = $$("[data-filter]");
     const apply = (f) => {
@@ -479,7 +588,7 @@
 
     const tabs = $("#piece-tabs");
     tabs.innerHTML = fit.pieces.map((id) => `<button class="piece-tab" type="button" role="tab" id="tab-${id}" aria-controls="buy-panel" data-piece="${id}">
-        ${mockHtml(id)}<span>${esc(PRODUCTS[id].tab || (PRODUCTS[id].piece === "short" ? "The short" : "The top"))}<b>${money(PRODUCTS[id].price)}</b></span></button>`).join("");
+        ${mockHtml(id)}<span>${esc(PRODUCTS[id].tab || (PRODUCTS[id].piece === "short" ? "The short" : "The top"))}<b data-price-for="${id}">${money(PRODUCTS[id].price)}</b></span></button>`).join("");
 
     $("#why-list").innerHTML = fit.why.map(([k, short, long], i) => `<li>
         <button class="why-btn" type="button" aria-expanded="false" aria-controls="why-${i}"><strong>${esc(k)}</strong><span>${esc(short)}</span>${ICON.plus}</button>
@@ -492,7 +601,34 @@
     }));
 
     $("#sizes").innerHTML = `<legend class="field-label">Size</legend>` + SIZES.map((s) =>
-      `<label class="size-opt"><input type="radio" name="size" value="${s}"><span>${s}</span></label>`).join("");
+      `<label class="size-opt"><input type="radio" name="size" value="${s}"><span>${s}<i class="sr-only"></i></span></label>`).join("");
+
+    // Add to bag shows once Shopify sells this piece and has a size in stock. Until then, Notify me.
+    const actions = $("#buy-actions"), notify = $(".buy__notify"), err = $("#buy-error");
+    const paintBuy = () => {
+      const sells = Shop.sells(current);
+      $$("#sizes .size-opt").forEach((opt) => {
+        const input = $("input", opt), v = Shop.variant(current, input.value);
+        const out = sells && (!v || !v.available);
+        input.disabled = out;
+        if (out && input.checked) input.checked = false;
+        opt.classList.toggle("is-out", out);
+        $(".sr-only", opt).textContent = out ? ", sold out" : "";
+      });
+      const open = sells && $$("#sizes input").some((i) => !i.disabled);
+      if (actions) actions.hidden = !open;
+      if (notify) notify.hidden = open;
+      if (err) err.textContent = "";
+    };
+    if (actions) $("#add-btn").addEventListener("click", () => {
+      const size = $('#sizes input[name="size"]:checked');
+      if (!size) { err.textContent = "Pick a size first."; $("#sizes input:not(:disabled)").focus(); return; }
+      err.textContent = "";
+      Bag.add(current, size.value);
+      toast(PRODUCTS[current].name + ", size " + size.value + ", added to your bag");
+      openBag();
+    });
+    document.addEventListener("shop:ready", paintBuy);
 
     const select = (id) => {
       current = id;
@@ -500,6 +636,7 @@
       $$(".piece-tab", tabs).forEach((t) => t.setAttribute("aria-selected", String(t.dataset.piece === id)));
       $("#piece-name").textContent = p.name;
       $("#notify-form").dataset.item = p.name;
+      paintBuy();
       const url = new URL(location.href); url.searchParams.set("item", id); history.replaceState(null, "", url);
     };
     tabs.addEventListener("click", (e) => { const t = e.target.closest("[data-piece]"); if (t) select(t.dataset.piece); });
@@ -517,6 +654,9 @@
     } catch (e) { return false; } finally { clearTimeout(timer); }
   }
   function emailForms() {
+    // Once the store is live, the SMS note links to the privacy policy and terms Shopify hosts
+    if (Shop.live) $$("[data-sms-note]").forEach((n) => n.insertAdjacentHTML("beforeend",
+      ` See our <a href="https://${CONFIG.shopify.domain}/policies/privacy-policy">Privacy Policy</a> and <a href="https://${CONFIG.shopify.domain}/policies/terms-of-service">Terms</a>.`));
     $$("[data-email-form]").forEach((form) => {
       const input = $("input[type=email]", form), msg = $("[data-form-msg]", form.parentElement), btn = $("button[type=submit]", form), label = btn.textContent;
       form.addEventListener("submit", async (e) => {
@@ -540,7 +680,7 @@
         if (tel) tel.removeAttribute("aria-invalid");
         btn.disabled = true; btn.textContent = "Saving..."; msg.textContent = "";
         const item = form.dataset.item, size = $('input[name="size"]:checked');
-        const ok = await saveToWaitlist({ email: v, phone, source: form.dataset.emailForm, item: item || "Drop 01", size: item && size ? size.value : "", website: form.elements.website.value });
+        const ok = await saveToWaitlist({ email: v, phone, source: form.dataset.emailForm, sms_consent: phone ? SMS_CONSENT : "", item: item || "Drop 01", size: item && size ? size.value : "", website: form.elements.website.value });
         btn.disabled = false; btn.textContent = label;
         if (!ok) { msg.textContent = "That didn't save. Please try again."; return; }
         form.hidden = true;
@@ -571,6 +711,7 @@
   function checkout() {
     const root = $("[data-checkout]");
     if (!root) return;
+    if (Shop.live) { shopifyCheckout(); return; }
     const sum = $("#summary-lines"), form = $("#co-form");
     const paint = () => {
       if (!$("#co-main")) return; // order already placed
@@ -644,6 +785,29 @@
     });
   }
 
+  // With Shopify connected, checkout.html only shows a short "opening checkout" note and sends the bag to Shopify.
+  // The pre-order form below it is the fallback for while the store isn't connected.
+  async function shopifyCheckout() {
+    const main = $("#co-main"), empty = $("#co-empty");
+    main.innerHTML = `<h1 class="headline" style="font-size:clamp(3rem,8vw,6.4rem);margin-bottom:28px">Checkout.</h1>
+      <p class="band-copy" id="co-status" role="status">Opening secure checkout...</p>
+      <p style="margin-top:20px"><button class="btn" type="button" id="co-retry" hidden>Try again</button></p>`;
+    const status = $("#co-status"), retry = $("#co-retry");
+    const showEmpty = () => { empty.hidden = false; main.hidden = true; };
+    await Shop.ready;
+    if (!Bag.count()) { showEmpty(); return; }
+    const run = async () => {
+      retry.hidden = true; status.textContent = "Opening secure checkout...";
+      try { await goToCheckout(null); } catch (e) {
+        if (!Bag.count()) { showEmpty(); return; }
+        status.textContent = "Checkout didn't open. Check your connection and try again.";
+        retry.hidden = false;
+      }
+    };
+    retry.addEventListener("click", run);
+    run();
+  }
+
   /* Photo wall: once it comes on screen, both rows start sliding on their own (top left, bottom right). */
   function wallRows() {
     const rows = $$(".wall__row");
@@ -705,6 +869,8 @@
   }
 
   /* ================= Boot ================= */
+  Shop.load();
+  Shop.clearIfOrdered();
   renderChrome();
   buildDrawer();
   Bag.render();
