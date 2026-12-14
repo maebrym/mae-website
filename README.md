@@ -37,3 +37,11 @@ Then open http://localhost:5178. Double-clicking `index.html` also works.
 - Product images are sketches labeled `[Mockup]`. "Close-up coming" squares sit inside each "why" line.
 - The hero video and court stills are filler from a streetball screen recording. Replace them before the site goes public.
 - Email sign-ups (Join The 300, Notify me) save only in the visitor's browser. Connect a real list (Mailchimp, ConvertKit, Shopify) before launch.
+
+## Search and AI
+
+- `robots.txt` lets every search engine and AI crawler in (checkout and the pitch page stay out) and points to `sitemap.xml`.
+- `sitemap.xml` lists the public pages. Add new pages there and update `lastmod`.
+- `llms.txt` is a plain-text summary of MAE. for AI assistants.
+- Each page has a canonical link and schema.org data (`application/ld+json` in the head). **When a price, name or color changes in `PRODUCTS` (js/mae.js), change it in the product schema on `court-field.html`, `run-lift.html`, `shop.html`, and in `faq.html` and `llms.txt` too.**
+- The `<header data-site-header>` on each page holds plain links for crawlers that skip JavaScript; js/mae.js replaces them with the full header.
