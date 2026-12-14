@@ -7,7 +7,7 @@
 <meta name="description" content="MAE. Court &amp; Field: a 5 inch dazzle short with mesh side panels and a boxy tee, made for basketball, soccer, tennis, and volleyball.">
 <meta name="theme-color" content="#d9301f">
 <link rel="stylesheet" href="css/fonts.css?v=3">
-<link rel="stylesheet" href="css/mae.css?v=76">
+<link rel="stylesheet" href="css/mae.css?v=77">
 <link rel="stylesheet" href="css/inside.css?v=8">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MAE.">
@@ -48,14 +48,20 @@
         <h2 class="headline" id="piece-name">For the Game Short</h2>
         <ul class="why-list" id="why-list"></ul>
         <fieldset class="sizes" id="sizes"></fieldset>
+        <!-- Shows once Shopify is connected (CONFIG.shopify in js/mae.js) and this piece is in stock -->
+        <div class="buy__actions" id="buy-actions" hidden>
+          <p class="form-error" id="buy-error" role="alert"></p>
+          <button class="btn btn--block" type="button" id="add-btn">Add to bag</button>
+        </div>
         <div class="buy__notify">
           <form class="inline-form" id="notify-form" data-email-form="Product page" data-success="You're in. You'll hear before anyone else." novalidate>
             <label class="field-label" for="notify-email">Your email</label>
             <input class="input" id="notify-email" type="email" name="email" autocomplete="email" placeholder="name@example.com" required aria-describedby="notify-msg">
             <label class="field-label sr-only" for="notify-phone">Phone number</label>
-            <input class="input input--phone" id="notify-phone" type="tel" name="phone" autocomplete="tel" inputmode="tel" placeholder="Phone number" aria-describedby="notify-msg">
+            <input class="input input--phone" id="notify-phone" type="tel" name="phone" autocomplete="tel" inputmode="tel" placeholder="Phone number" aria-describedby="notify-sms notify-msg">
             <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
             <button class="btn" type="submit">Notify me</button>
+            <p class="sms-note" id="notify-sms" data-sms-note>Phone is optional. By adding your number, you agree to get recurring automated marketing texts from MAE. at that number. Consent is not a condition of purchase. Msg frequency varies. Msg &amp; data rates may apply. Reply STOP to cancel, HELP for help.</p>
           </form>
           <p class="form-success" id="notify-msg" data-form-msg tabindex="-1" aria-live="polite"></p>
         </div>
@@ -72,7 +78,7 @@
 </main>
 
 <footer data-site-footer></footer>
-<script src="js/mae.js?v=52"></script>
+<script src="js/mae.js?v=53"></script>
 <script src="js/inside.js?v=24"></script>
 </body>
 </html>
