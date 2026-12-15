@@ -513,8 +513,39 @@
     try {
       const r = await fetch(CONFIG.orderInboxUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ type: "waitlist", ...entry }), signal: stop.signal });
       const out = await r.json();
-      return out.ok === true && out.saved === true;
-    } catch (e) { return false; } finally { clearTimeout(timer); }
+      return out.ok === true && out.saved === true ? out : null;
+    } catch (e) { return null; } finally { clearTimeout(timer); }
+  }
+  // A share link (wearmae.co/?ref=CODE) is remembered until that visitor signs up, so the sender gets credit.
+  const REF_KEY = "mae-ref";
+  function referralCode() {
+    const q = new URLSearchParams(location.search).get("ref");
+    if (q && /^[A-Za-z0-9]{4,10}$/.test(q)) {
+      try { localStorage.setItem(REF_KEY, q.toUpperCase()); } catch (e) { /* private mode */ }
+      return q.toUpperCase();
+    }
+    try { return localStorage.getItem(REF_KEY) || ""; } catch (e) { return ""; }
+  }
+  // After signing up: their own link to send to someone. Each person who signs up with it gets them $5 off at launch.
+  function showShare(msg, code) {
+    const link = `https://wearmae.co/?ref=${code}#waitlist`;
+    const box = document.createElement("div");
+    box.className = "share";
+    box.innerHTML = `<p class="share__lead">Send this to someone you love. When they sign up, you get $5 off at launch.</p>
+      <div class="share__row"><input class="input share__link" type="text" readonly value="${link}" aria-label="Your share link">
+      <button class="btn btn--ink share__btn" type="button">Share</button></div>`;
+    msg.after(box);
+    const btn = $(".share__btn", box), field = $(".share__link", box);
+    field.addEventListener("focus", () => field.select());
+    btn.addEventListener("click", async () => {
+      if (navigator.share) {
+        try { await navigator.share({ title: "MAE.", text: "I signed up for MAE. Drop 01. Sign up with my link:", url: link }); return; }
+        catch (e) { if (e.name === "AbortError") return; }
+      }
+      try { await navigator.clipboard.writeText(link); btn.textContent = "Copied"; }
+      catch (e) { field.focus(); field.select(); btn.textContent = "Press Copy"; }
+      setTimeout(() => { btn.textContent = "Share"; }, 2500);
+    });
   }
   function emailForms() {
     $$("[data-email-form]").forEach((form) => {
@@ -540,11 +571,13 @@
         if (tel) tel.removeAttribute("aria-invalid");
         btn.disabled = true; btn.textContent = "Saving..."; msg.textContent = "";
         const item = form.dataset.item, size = $('input[name="size"]:checked');
-        const ok = await saveToWaitlist({ email: v, phone, source: form.dataset.emailForm, item: item || "Drop 01", size: item && size ? size.value : "", website: form.elements.website.value });
+        const out = await saveToWaitlist({ email: v, phone, source: form.dataset.emailForm, item: item || "Drop 01", size: item && size ? size.value : "", ref: referralCode(), website: form.elements.website.value });
         btn.disabled = false; btn.textContent = label;
-        if (!ok) { msg.textContent = "That didn't save. Please try again."; return; }
+        if (!out) { msg.textContent = "That didn't save. Please try again."; return; }
+        try { localStorage.removeItem(REF_KEY); } catch (e) { /* private mode */ }
         form.hidden = true;
         msg.textContent = form.dataset.success;
+        if (out.code && /^[A-Z0-9]{4,10}$/.test(out.code)) showShare(msg, out.code);
         msg.focus();
       });
     });
@@ -715,6 +748,7 @@
   survey();
   strikeOnScroll();
   wallRows();
+  referralCode();
   emailForms();
   checkout();
   reveals();
