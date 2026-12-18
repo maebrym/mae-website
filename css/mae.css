@@ -909,7 +909,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 [data-page="community"] .c-card p { font-family: var(--f-head); font-weight: 700; font-size: clamp(1.25rem, 1.6vw, 1.45rem); line-height: 1.25; }
 
 /* Waitlist band under the cover */
-.waitband { background: var(--red); color: var(--cream); border-bottom: 2px solid var(--ink); padding-block: clamp(28px, 4vw, 52px); }
+.waitband { background: var(--red-ink); color: var(--cream); border-bottom: 2px solid var(--ink); padding-block: clamp(28px, 4vw, 52px); }
 .waitband__row { display: grid; grid-template-columns: 1fr minmax(0, 560px); gap: 24px 40px; align-items: center; }
 .waitband .headline { color: var(--cream); margin: 0; font-size: clamp(2.6rem, 5.4vw, 4.8rem); }
 .waitband__sub { margin: 8px 0 0; font-size: clamp(1.2rem, 1.8vw, 1.5rem); font-weight: 500; }
@@ -923,7 +923,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .buy__notify form + .form-success:not(:empty) { margin-top: 12px; }
 @media (max-width: 760px) { .waitband__row { grid-template-columns: 1fr; } }
 
-/* Cover reel: the still photo sits behind, the video shows only while playing, and no play or pause button ever appears */
+/* Cover reel: the still photo sits behind, and the video shows only while playing. The browser's own play button never appears;
+   our small pause button (bottom right) is there for WCAG 2.2.2 (moving content needs a way to stop it). */
 .cover { background: var(--ink) url("../assets/video/court-hero-poster.jpg") center / cover no-repeat; }
 .cover__media, .cover__frames { pointer-events: none; }
 html:not(.no-js) .cover__media { opacity: 0; }
@@ -940,3 +941,19 @@ html:not(.no-js) .cover__media.is-playing { opacity: 1; }
 .share__row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .share__link { font-size: .95rem; color: var(--ink); min-width: 0; }
 .buy__notify .share__btn { --bg: var(--red); --fg: #fff; }
+
+/* Pause / play buttons for moving content (cover video, photo wall). WCAG 2.2.2 */
+.motion-btn {
+  position: absolute; z-index: 2; right: var(--gutter); bottom: 16px;
+  width: 44px; height: 44px; display: grid; place-items: center;
+  border: 2px solid var(--cream); border-radius: 50%;
+  background: rgba(20, 16, 12, .6); color: var(--cream);
+}
+.motion-btn:hover { background: rgba(20, 16, 12, .85); }
+.motion-btn:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+.motion-btn[hidden] { display: none; }
+.motion-btn .motion-btn__play { display: none; }
+.motion-btn[data-state="paused"] .motion-btn__play { display: block; }
+.motion-btn[data-state="paused"] .motion-btn__pause { display: none; }
+.wall { position: relative; }
+.wall.is-paused .wall__row, .wall:focus-within .wall__row { animation-play-state: paused !important; }

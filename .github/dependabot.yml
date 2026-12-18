@@ -1,0 +1,11 @@
+# Keeps the check tools and GitHub Actions up to date with security fixes. Opens a pull request once a month.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /tests
+    schedule:
+      interval: monthly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
