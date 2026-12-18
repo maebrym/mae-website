@@ -37,9 +37,12 @@ for (const f of pages) {
       }
       if (!/name="referrer"/i.test(html)) bad(name, "missing the referrer meta tag");
       // Inline scripts (other than JSON-LD data) and onclick-style handlers are blocked by the policy.
-      for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi))
+      for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi))
         if (!/\bsrc=/.test(m[1]) && !/type="application\/ld\+json"/.test(m[1]) && m[2].trim()) bad(name, "inline <script> found; move it into a .js file");
-      if (/\son[a-z]+="/i.test(html.replace(/<script[\s\S]*?<\/script>/gi, ""))) bad(name, 'inline event handler (like onclick="") found; use addEventListener in a .js file');
+      // Look for handlers only outside <script> blocks (repeat until none are left, so nested leftovers can't hide one).
+      let outside = html, prev;
+      do { prev = outside; outside = outside.replace(/<script\b[\s\S]*?<\/script\s*>/gi, ""); } while (outside !== prev);
+      if (/\son[a-z]+\s*=/i.test(outside)) bad(name, 'inline event handler (like onclick="") found; use addEventListener in a .js file');
     }
   }
   // Images need alt text (alt="" is fine for decoration).

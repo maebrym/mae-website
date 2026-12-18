@@ -7,7 +7,7 @@ import { serve } from "./serve.mjs";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const ROOT = resolve(process.argv[2] || ".");
-const INBOX = /script\.google\.com/;
+const INBOX = /^https:\/\/script\.google\.com\//;
 
 const { url, close } = await serve(ROOT);
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
