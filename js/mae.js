@@ -5,6 +5,14 @@
   "use strict";
   document.documentElement.classList.remove("no-js");
 
+  /* Clickjacking guard: GitHub Pages can't send an X-Frame-Options header, so if another site loads us in a frame,
+     the page hides itself. Our own pitch deck (present.html) frames the site from the same address and still works. */
+  if (window.top !== window.self) {
+    let ours = false;
+    try { ours = window.top.location.origin === location.origin; } catch (e) { /* a different site: not ours */ }
+    if (!ours) { document.documentElement.style.display = "none"; return; }
+  }
+
   /* Every page opens at the top, even when the browser or viewer would keep the old scroll spot.
      Links to a #section still jump to that section. */
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -214,6 +222,12 @@
         menuBtn.setAttribute("aria-expanded", String(open));
         $("#nav-links").classList.toggle("is-open", open);
       });
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || menuBtn.getAttribute("aria-expanded") !== "true") return;
+        menuBtn.setAttribute("aria-expanded", "false");
+        $("#nav-links").classList.remove("is-open");
+        menuBtn.focus();
+      });
       if (over) {
         const onScroll = () => h.classList.toggle("is-solid", window.scrollY > window.innerHeight * 0.75);
         onScroll();
@@ -251,7 +265,10 @@
 
   /* ================= Bag ================= */
   const Bag = {
-    items: store.get("mae.bag", []).filter((i) => PRODUCTS[i.id]),
+    // The bag lives in localStorage, which anything on this device can edit, so only well-formed lines are kept.
+    items: (Array.isArray(store.get("mae.bag", [])) ? store.get("mae.bag", []) : [])
+      .filter((i) => i && Object.prototype.hasOwnProperty.call(PRODUCTS, i.id) && SIZES.includes(i.size) && Number.isInteger(i.qty) && i.qty > 0)
+      .map((i) => ({ id: i.id, size: i.size, qty: Math.min(i.qty, 10) })),
     save() { store.set("mae.bag", this.items); this.render(); },
     count() { return this.items.reduce((n, i) => n + i.qty, 0); },
     subtotal() { return this.items.reduce((n, i) => n + PRODUCTS[i.id].price * i.qty, 0); },
@@ -293,7 +310,7 @@
   let lastFocus;
   function buildDrawer() {
     const d = document.createElement("div");
-    d.innerHTML = `<aside class="drawer" id="bag" role="dialog" aria-modal="true" aria-labelledby="bag-title" hidden>
+    d.innerHTML = `<div class="drawer" id="bag" role="dialog" aria-modal="true" aria-labelledby="bag-title" hidden>
         <div class="drawer__head"><h2 class="headline" id="bag-title">Your bag</h2><button class="icon-btn" type="button" data-close-bag>${ICON.close}<span class="sr-only">Close bag</span></button></div>
         <div class="drawer__body" id="bag-body"></div>
         <div class="drawer__foot" id="bag-foot">
@@ -301,7 +318,7 @@
           <p class="drawer__note">Free shipping over ${money(CONFIG.freeShippingOver)}. Drop 01 ships as a pre-order.</p>
           <a class="btn btn--block" href="${CONFIG.checkoutUrl || "checkout.html"}">Checkout ${ICON.arrow}</a>
         </div>
-      </aside><div class="drawer-scrim" data-close-bag></div>`;
+      </div><div class="drawer-scrim" data-close-bag></div>`;
     document.body.append(...d.children);
     const drawer = $("#bag");
     document.addEventListener("click", (e) => {
@@ -373,10 +390,19 @@
     const v = $("[data-cover-video]");
     if (!v) return;
     v.muted = true;
-    if (reduceMotion) { v.removeAttribute("autoplay"); v.pause(); return; }
+    // WCAG 2.2.2: anything that moves for more than 5 seconds gets a pause button. Reduced-motion visitors start paused.
+    const btn = $("[data-cover-toggle]");
+    let stopped = reduceMotion;
+    const label = () => { if (btn) { btn.setAttribute("aria-pressed", String(stopped)); $(".sr-only", btn).textContent = stopped ? "Play background video" : "Pause background video"; btn.dataset.state = stopped ? "paused" : "playing"; } };
+    label();
     let frames = null;
+    if (btn) btn.addEventListener("click", () => {
+      stopped = !stopped; label();
+      if (stopped) { v.pause(); if (frames) { frames.stop(); frames = null; } } else go();
+    });
+    if (reduceMotion) { v.removeAttribute("autoplay"); v.pause(); }
     const go = () => {
-      if (document.hidden || !v.paused) return;
+      if (stopped || document.hidden || !v.paused) return;
       const p = v.play();
       if (p) p.catch((e) => { if (e.name === "NotAllowedError" && !frames) frames = playFrames(v); });
     };
@@ -601,6 +627,13 @@
     } catch (e) { /* the order is still saved on this device as mae.lastOrder */ }
   }
 
+  // Hard-to-guess order number: 8 characters from the browser's secure random source.
+  function orderSuffix() {
+    const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", bytes = new Uint8Array(8);
+    (window.crypto || window.msCrypto).getRandomValues(bytes);
+    return Array.from(bytes, (b) => abc[b % abc.length]).join("");
+  }
+
   function checkout() {
     const root = $("[data-checkout]");
     if (!root) return;
@@ -652,7 +685,7 @@
       btn.disabled = true; btn.textContent = "Reserving...";
       setTimeout(() => {
         const order = {
-          no: "MAE-01-" + String(Math.floor(1000 + Math.random() * 9000)),
+          no: "MAE-01-" + orderSuffix(),
           name: form.elements.name.value.trim(), email: form.elements.email.value.trim(),
           items: Bag.items.slice(), sub: Bag.subtotal(), ship: Bag.shipping(),
         };
@@ -680,8 +713,16 @@
   /* Photo wall: once it comes on screen, both rows start sliding on their own (top left, bottom right). */
   function wallRows() {
     const rows = $$(".wall__row");
-    if (!rows.length || reduceMotion || !("IntersectionObserver" in window)) return;
-    const wall = rows[0].closest(".wall");
+    if (!rows.length) return;
+    const wall = rows[0].closest(".wall"), btn = $("[data-wall-toggle]");
+    if (reduceMotion || !("IntersectionObserver" in window)) { if (btn) btn.hidden = true; return; }
+    // WCAG 2.2.2: a pause button for the sliding photos. Keyboard focus inside the wall also holds it still.
+    if (btn) btn.addEventListener("click", () => {
+      const paused = wall.classList.toggle("is-paused");
+      btn.setAttribute("aria-pressed", String(paused));
+      $(".sr-only", btn).textContent = paused ? "Play photo wall" : "Pause photo wall";
+      btn.dataset.state = paused ? "paused" : "playing";
+    });
     const io = new IntersectionObserver((entries) => {
       entries.forEach((e) => wall.classList.toggle("is-running", e.isIntersecting));
     }, { threshold: 0.15 });

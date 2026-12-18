@@ -1,3 +1,6 @@
 # Working videos kept on this computer, not part of the website
 /*.mp4
 .DS_Store
+
+# Check tools installed by tests/package.json
+node_modules/

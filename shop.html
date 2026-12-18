@@ -2,12 +2,15 @@
 <html lang="en" class="no-js">
 <head>
 <meta charset="utf-8">
+<!-- Security policy: which sites this page may load from or send data to. See SECURITY.md before adding a new one. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://shop.wearmae.co https://*.myshopify.com; frame-src 'self'; form-action 'self' https://shop.wearmae.co https://*.myshopify.com; base-uri 'self'; object-src 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shop Drop 01 · MAE.</title>
 <meta name="description" content="Drop 01. Two lines: two shorts, two tops. Modest athletic wear from MAE.">
 <meta name="theme-color" content="#d9301f">
 <link rel="stylesheet" href="css/fonts.css?v=3">
-<link rel="stylesheet" href="css/mae.css?v=78">
+<link rel="stylesheet" href="css/mae.css?v=79">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MAE.">
 <meta property="og:title" content="Shop Drop 01 · MAE.">
@@ -31,7 +34,8 @@
     <h1 class="headline reveal">Drop 01. Shop.</h1>
   </section>
 
-  <section class="wrap" style="padding-bottom:clamp(64px,9vw,128px)" aria-label="Products">
+  <section class="wrap" style="padding-bottom:clamp(64px,9vw,128px)" aria-labelledby="products-title">
+    <h2 class="sr-only" id="products-title">Drop 01 pieces</h2>
     <!-- 3. Grid -->
     <div class="products" id="products" aria-live="polite"></div>
   </section>
@@ -39,6 +43,6 @@
 </main>
 
 <footer data-site-footer></footer>
-<script src="js/mae.js?v=53"></script>
+<script src="js/mae.js?v=54"></script>
 </body>
 </html>

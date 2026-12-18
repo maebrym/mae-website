@@ -1,0 +1,16 @@
+{
+  "name": "mae-site-checks",
+  "private": true,
+  "description": "Accessibility, security and behavior checks for wearmae.co. These run on every pull request (see .github/workflows/site-checks.yml).",
+  "type": "module",
+  "scripts": {
+    "static": "node static.mjs ..",
+    "a11y": "node a11y.mjs ..",
+    "behavior": "node behavior.mjs ..",
+    "test": "node static.mjs .. && node a11y.mjs .. && node behavior.mjs .."
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.66.1"
+  }
+}

@@ -3,7 +3,7 @@
    Ported from MAE-inside-the-short.html (same behavior, same wording). */
 .its {
   --its-paper: #F4EFE0; --its-paper2: #EDE5D0; --its-ink: #1F2A44; --its-red: #D9301F; --its-gold: #F4C21E;
-  --its-emerald: #0F8A5F; --its-muted: #6B6352; --its-line: rgba(31, 42, 68, .18);
+  --its-emerald: #0B7350; /* darkened from #0F8A5F so small labels pass WCAG AA on cream */ --its-red-ink: #B8281A; /* red for small text and buttons (AA) */ --its-muted: #6B6352; --its-line: rgba(31, 42, 68, .18);
   --its-ease: cubic-bezier(.2, .75, .2, 1);
   background: var(--its-paper); color: var(--its-ink);
   font-family: "Jost", "Helvetica Neue", Arial, sans-serif; font-size: 16px; line-height: 1.5;
@@ -30,7 +30,7 @@
 }
 .its .its-btn:hover { transform: translateY(-2px); }
 .its .its-btn.ghost { background: transparent; color: var(--its-ink); }
-.its .its-btn.red { background: var(--its-red); border-color: var(--its-red); color: var(--its-paper); }
+.its .its-btn.red { background: var(--its-red-ink); border-color: var(--its-red-ink); color: var(--its-paper); }
 
 /* Court & Field / Run & Lift switch: hidden until a second fit is added in js/inside.js */
 .its-fits { display: flex; border: 2px solid var(--its-ink); }
@@ -57,7 +57,7 @@
 .its .mk { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px; opacity: 0; transition: opacity .3s, transform .3s; z-index: 9; pointer-events: none; }
 .its-stage.open .mk { opacity: 1; pointer-events: auto; }
 .its .mk .num {
-  width: 34px; height: 34px; border-radius: 50%; background: var(--its-red); color: var(--its-paper); display: grid; place-items: center;
+  width: 34px; height: 34px; border-radius: 50%; background: var(--its-red-ink); color: var(--its-paper); display: grid; place-items: center;
   font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 16px; box-shadow: 0 0 0 3px var(--its-paper), 0 4px 10px rgba(0, 0, 0, .18); transition: transform .2s, background .2s;
 }
 .its .mk .lab { font-family: "Barlow Condensed", sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: 14px; background: var(--its-paper); padding: 2px 7px; border: 1.5px solid var(--its-ink); white-space: nowrap; }
@@ -85,7 +85,7 @@
 .its .cardNav { display: flex; align-items: center; justify-content: space-between; border-top: 2px solid var(--its-ink); padding: 10px 12px; }
 .its .dots { display: flex; gap: 6px; }
 .its .dot { width: 30px; height: 30px; border: 1.5px solid var(--its-ink); font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 14px; display: grid; place-items: center; }
-.its .dot.on { background: var(--its-red); color: var(--its-paper); border-color: var(--its-red); }
+.its .dot.on { background: var(--its-red-ink); color: var(--its-paper); border-color: var(--its-red-ink); }
 .its .arrow { font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 16px; letter-spacing: .08em; padding: 6px 10px; text-transform: uppercase; }
 .its .arrow:disabled { opacity: .3; cursor: default; }
 .its .intro { justify-content: flex-start; }
@@ -94,8 +94,8 @@
 .its .intro .cond.big { font-size: 30px; line-height: 1; }
 .its .introList { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin-top: 2px; }
 .its .introList li { display: flex; gap: 10px; align-items: baseline; font-size: 16px; cursor: pointer; }
-.its .introList li span { font-family: "Barlow Condensed", sans-serif; font-weight: 700; color: var(--its-red); min-width: 24px; }
-.its .introList li:hover { color: var(--its-red); }
+.its .introList li span { font-family: "Barlow Condensed", sans-serif; font-weight: 700; color: var(--its-red-ink); min-width: 24px; }
+.its .introList li:hover { color: var(--its-red-ink); }
 
 /* views */
 .its-views { padding: 8px clamp(16px, 4vw, 48px) 56px; }
@@ -127,7 +127,7 @@
 .its-main.is-intro .its-panel { display: none; }
 .its .its-list { margin-top: 18px; padding: 16px 0 0; border-top: 1.5px solid var(--its-ink); }
 .its .its-list li { font-size: 17px; }
-.its .its-list li.on { color: var(--its-red); }
+.its .its-list li.on { color: var(--its-red-ink); }
 @media (max-width: 880px) {
   .its-grid { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); }
   .its-grid figure:last-child:nth-child(odd) { grid-column: span 2; }

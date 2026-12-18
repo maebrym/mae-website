@@ -10,6 +10,14 @@ python3 -m http.server 5178 --directory "/Users/maebrymagilke/MAE./site"
 
 Then open http://localhost:5178. Double-clicking `index.html` also works.
 
+## Checks (run on every pull request)
+
+Accessibility (WCAG 2.2 AA) and security checks run automatically on every pull request. A red X on the PR means something broke; the log names the page and the problem. See [ACCESSIBILITY.md](ACCESSIBILITY.md) and [SECURITY.md](SECURITY.md).
+
+```bash
+cd tests && npm ci && npx playwright install chromium && npm test
+```
+
 ## Pages
 
 | Page | File |

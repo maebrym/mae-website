@@ -1,0 +1,41 @@
+# Runs on every pull request and every push to main.
+# A red X here means the change broke an accessibility or security rule; the log says which page and why.
+name: Site checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Accessibility and security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - name: Install check tools
+        working-directory: tests
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Static checks (security policy, labels, alt text, links, secrets)
+        working-directory: tests
+        run: npm run static
+      - name: Accessibility scan (axe-core, WCAG 2.2 A and AA, desktop and mobile)
+        if: always()
+        working-directory: tests
+        run: npm run a11y
+      - name: Keyboard, focus and security behavior
+        if: always()
+        working-directory: tests
+        run: npm run behavior
