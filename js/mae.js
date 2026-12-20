@@ -583,6 +583,47 @@
     });
   }
 
+  /* ================= Locked page: phone number only ================= */
+  // The sheet keeps one row per email, so a phone-only sign-up is filed under a stand-in address that can never get mail.
+  function phoneForm() {
+    const form = $("[data-phone-form]");
+    if (!form) return;
+    const tel = form.elements.phone, msg = $("[data-form-msg]", form.parentElement), btn = $("button[type=submit]", form), label = btn.textContent;
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (btn.disabled) return;
+      const raw = tel.value.trim(), digits = raw.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+      if (/[^\d\s()+.\-]/.test(raw) || digits.length < 10 || digits.length > 15) {
+        tel.setAttribute("aria-invalid", "true");
+        msg.textContent = raw ? "That number looks off. Try (512) 555-0123." : "Put your number in first.";
+        tel.focus();
+        return;
+      }
+      tel.removeAttribute("aria-invalid");
+      btn.disabled = true; btn.textContent = "Saving..."; msg.textContent = "";
+      const phone = digits.length === 10 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : digits;
+      const out = await saveToWaitlist({ email: `${digits}@phone.invalid`, phone, source: form.dataset.phoneForm, ref: referralCode(), website: form.elements.website.value });
+      btn.disabled = false; btn.textContent = label;
+      if (!out) { msg.textContent = "That didn't save. Please try again."; return; }
+      try { localStorage.removeItem(REF_KEY); } catch (e) { /* private mode */ }
+      form.hidden = true;
+      $(".lockpage__sub").hidden = true;
+      msg.textContent = "You're on the list. We'll text you when it opens.";
+      if (out.code && /^[A-Z0-9]{4,10}$/.test(out.code)) showShare(msg, out.code);
+      msg.focus();
+    });
+  }
+  // The team's private link: wearmae.co/?open=KEY
+  async function teamKey() {
+    const key = page === "locked" && new URLSearchParams(location.search).get("open");
+    if (!key || !window.crypto || !crypto.subtle) return;
+    const sum = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+    const hex = Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, "0")).join("");
+    if (hex !== window.MAE_OPEN) return;
+    try { localStorage.setItem("mae-open", hex); } catch (e) { return; }
+    location.replace("index.html");
+  }
+
   /* ================= Checkout ================= */
   // Sends the finished pre-order to the order inbox. Fire and forget: the shopper's confirmation never waits on it.
   function sendOrder(order, form) {
@@ -750,6 +791,8 @@
   wallRows();
   referralCode();
   emailForms();
+  phoneForm();
+  teamKey();
   checkout();
   reveals();
   if (location.hash === "#bag") openBag();
