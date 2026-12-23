@@ -937,6 +937,7 @@ html:not(.no-js) .cover__media.is-playing { opacity: 1; }
 /* Share link shown after signing up */
 .share { margin-top: 16px; max-width: 560px; }
 .share__lead { margin: 0 0 10px; font-size: 1.05rem; font-weight: 500; line-height: 1.4; }
+.share__prize { display: block; margin-top: 6px; font-weight: 700; font-size: 1.1rem; }
 .share__row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .share__link { font-size: .95rem; color: var(--ink); min-width: 0; }
 .buy__notify .share__btn { --bg: var(--red); --fg: #fff; }
