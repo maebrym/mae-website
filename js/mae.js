@@ -531,7 +531,7 @@
     const link = `https://wearmae.co/?ref=${code}#waitlist`;
     const box = document.createElement("div");
     box.className = "share";
-    box.innerHTML = `<p class="share__lead">Send this link to your friends or post it on your story. When they sign up, you get $5 off at launch.<strong class="share__prize">Most sign-ups by February 28 wins a free outfit.</strong></p>
+    box.innerHTML = `<p class="share__lead">Send this link to your friends or post it on your story. When they sign up, you get $5 off at launch.<strong class="share__prize">Most sign-ups by March 1 wins a free outfit.</strong></p>
       <div class="share__row"><input class="input share__link" type="text" readonly value="${link}" aria-label="Your share link">
       <button class="btn btn--ink share__btn" type="button">Share</button></div>`;
     msg.after(box);
